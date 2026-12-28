@@ -1,0 +1,48 @@
+{
+ "xls": [
+  "Сколько всего подборов?",
+  "Сколько подборов с кликом в Telegram?",
+  "Сколько подборов привели к диалогу?",
+  "Сколько подтверждённых заказов?",
+  "Сколько раз после клика диалог не начался?",
+  "Какая доля подборов привела к заказу?",
+  "Какая доля диалогов привела к заказу?",
+  "Сколько раз искали сладкие ароматы?",
+  "Какая доля подборов свежих ароматов дала заказ?",
+  "Сколько подборов с пометкой «Уточнить»?"
+ ],
+ "sql": [
+  [
+   "1. Убедись, что код подбора уникален. Сравни два счётчика.",
+   "SELECT COUNT(*) AS n, COUNT(DISTINCT id) AS codes FROM ar_picks;"
+  ],
+  [
+   "2. Найди коды подборов с кликом, после которого покупатель не написал.",
+   "SELECT id FROM ar_picks WHERE click_tg = 1 AND msg = 0 ORDER BY id;"
+  ],
+  [
+   "3. Сгруппируй подборы по направлению и выведи количество подборов и кликов.",
+   "SELECT family, COUNT(*) AS n, SUM(click_tg) AS clicks\nFROM ar_picks GROUP BY family ORDER BY n DESC;"
+  ],
+  [
+   "4. Какой процент подборов завершился кликом? Умножение на 100.0 сохраняет дробную часть.",
+   "SELECT ROUND(100.0 * SUM(click_tg) / NULLIF(COUNT(*), 0), 1) AS pct FROM ar_picks;"
+  ],
+  [
+   "5. Сравни долю заказов по группам. Сохрани в результате подборы без заказа.",
+   "SELECT p.family, COUNT(*) AS n, COUNT(o.id) AS orders,\nROUND(100.0 * COUNT(o.id) / NULLIF(COUNT(*), 0), 1) AS pct\nFROM ar_picks p LEFT JOIN ar_orders o ON p.id = o.id\nGROUP BY p.family ORDER BY pct DESC;"
+  ],
+  [
+   "6. Проверь, нет ли повторных заказов и заказов без связанного диалога. Оба запроса должны дать 0 строк.",
+   "SELECT id FROM ar_orders GROUP BY id HAVING COUNT(*) > 1;\nSELECT o.id FROM ar_orders o LEFT JOIN ar_picks p ON p.id = o.id\nWHERE p.id IS NULL OR p.msg = 0;"
+  ],
+  [
+   "7. В каких случаях покупатели писали чаще? Сравни долю диалогов для двух типов результата.",
+   "SELECT variant, COUNT(*) AS n, SUM(msg) AS chats,\nROUND(100.0 * SUM(msg) / NULLIF(COUNT(*), 0), 1) AS pct\nFROM ar_picks GROUP BY variant ORDER BY pct DESC;"
+  ],
+  [
+   "8. Используй подзапрос, чтобы найти группы, где доля кликов выше общей доли кликов.",
+   "SELECT family, ROUND(100.0 * AVG(click_tg), 1) AS pct FROM ar_picks\nGROUP BY family HAVING AVG(click_tg) > (SELECT AVG(click_tg) FROM ar_picks);"
+  ]
+ ]
+}
